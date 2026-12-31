@@ -1,0 +1,178 @@
+<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CLI-Anything 展示站（非原版）</title><style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,"Noto Sans TC",sans-serif;background:#0a0f1e;color:#e8ecf8;line-height:1.6}
+a{color:#8ab4ff}.banner{background:#7c2d12;color:#fff;padding:14px 20px;font-weight:700;text-align:center}
+.wrap{max-width:1180px;margin:auto;padding:24px}h1{font-size:40px;margin:8px 0}.sub{color:#aab4d4;font-size:18px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:14px}.card{background:#141b34;border:1px solid #2a3560;border-radius:16px;padding:18px;margin:14px 0}
+input,select{width:100%;padding:11px;border-radius:10px;border:1px solid #3a4675;background:#0d1330;color:#fff;margin:6px 0}
+button{background:#0ea5a4;color:#fff;border:0;padding:11px 16px;border-radius:10px;cursor:pointer;font-weight:700;margin:4px}button.alt{background:#24305e}
+pre{background:#060a16;padding:16px;border-radius:12px;overflow:auto;white-space:pre-wrap}.tag{display:inline-block;background:#24305e;padding:2px 10px;border-radius:99px;margin:2px;font-size:13px}
+.mock{color:#fbbf24;font-weight:700}.ok{color:#4ade80}.blocked{color:#f87171}.subset{color:#facc15}
+table{width:100%;border-collapse:collapse}td,th{border-bottom:1px solid #2a3560;padding:8px;text-align:left;vertical-align:top}small{color:#aab4d4}
+.term{background:#05070f;border:1px solid #2a3560;border-radius:12px;padding:16px;font-family:ui-monospace,monospace;white-space:pre-wrap;min-height:180px}
+</style></head><body>
+<div class="banner">⚠️ 誠實標示：這是繁體中文學習展示站，非原版、非官方；所有 CLI 執行皆為本機 mock 模擬，不安裝套件、不操作 GIMP／Blender 等真實軟體、不執行原專案程式。</div>
+<div class="wrap">
+<p><span class="tag">HKUDS/CLI-Anything</span><span class="tag">★ 76,387（任務提供）</span><span class="tag">Apache-2.0</span><span class="tag">Python 3.10+ / Click / pytest</span></p>
+<h1>CLI-Anything：讓所有軟體 Agent-Native</h1>
+<p class="sub">今天的軟體服務人類，明天的使用者是 Agent。把 GUI 軟體變成結構化 CLI：不用截圖、不用點像素，Agent 直接打指令、拿 JSON。</p>
+<p>原版：<a href="https://github.com/HKUDS/CLI-Anything">github.com/HKUDS/CLI-Anything</a>　CLI-Hub：clianything.cc</p>
+
+<section class="card"><h2>為什麼用 CLI？</h2><div class="grid">
+<div class="card"><b>結構化可組合</b><br>文字指令符合 LLM 格式，可串連複雜工作流</div>
+<div class="card"><b>輕量通用</b><br>低 overhead，跨系統</div>
+<div class="card"><b>自我描述</b><br>--help 自動文件，Agent 可探索</div>
+<div class="card"><b>已驗證</b><br>Claude Code 每天用 CLI 跑大量真實工作流</div>
+<div class="card"><b>Agent-first</b><br>結構化 JSON 免解析痛苦</div>
+<div class="card"><b>確定可靠</b><br>一致結果，可預測行為</div></div>
+<p><small>兩條路：① 用現成的——裝 cli-anything-hub，瀏覽 registry 安裝現成 CLI；② 建新的——裝 plugin/skill，跑 7 階段 harness 產生器。</small></p></section>
+
+<section class="card"><h2>核心真操作：選軟體 → 組裝 CLI 指令 → 模擬執行</h2>
+<label>搜尋軟體（CLI-Hub registry 子集）</label><input id="q" placeholder="image / blender / office / video…" oninput="renderCatalog()">
+<div id="catalog" class="grid"></div>
+<label>已選軟體</label><select id="sw" onchange="syncCmds()"></select>
+<label>指令群組 / 子指令</label><select id="cmd" onchange="assemble()"></select>
+<label>參數</label><input id="args" value="input.png --output out.png">
+<label><input type="checkbox" id="jsonFlag" checked style="width:auto"> --json 結構化輸出（Agent 用）</label>
+<label><input type="checkbox" id="replFlag" style="width:auto"> REPL 互動模式（ReplSkin，session＋undo/redo）</label>
+<pre id="assembled"></pre>
+<button onclick="runMock()">▶ 模擬執行（mock）</button><button class="alt" onclick="undoMock()">undo</button><button class="alt" onclick="redoMock()">redo</button>
+<button class="alt" onclick="copyText('assembled')">複製指令</button>
+<div class="term" id="term">$ 尚未執行</div>
+<p><small id="swNote"></small></p></section>
+
+<section class="card"><h2>CLI-Hub：搜尋／安裝組裝（mock 狀態）</h2>
+<pre>pip install cli-anything-hub
+cli-hub list                 # 瀏覽 registry
+cli-hub search &lt;query&gt;       # 關鍵字搜尋
+cli-hub info &lt;name&gt;          # 查看單一 CLI
+cli-hub install &lt;name&gt;       # 安裝
+cli-hub update &lt;name&gt;        # 更新
+cli-hub uninstall &lt;name&gt;     # 移除
+cli-hub launch &lt;name&gt; [args] # 啟動已裝 CLI</pre>
+<div id="hubState"></div>
+<p><small>注意：有些 CLI 包的是真實桌面軟體，裝 harness 不等於裝 GIMP／Blender／LibreOffice 本體，需另裝上游應用。給 Agent 的 meta-skill：<code>npx skills add HKUDS/CLI-Anything --skill cli-hub-meta-skill -g -y</code>，之後提示「Find appropriate CLI software in CLI-Hub and complete the task: …」。</small></p></section>
+
+<section class="card"><h2>產生器：7 階段 Pipeline 模擬</h2>
+<label>軟體路徑或 repo</label><input id="target" value="./gimp">
+<label>Agent 平台</label><select id="platform" onchange="platformCmd()"><option>Claude Code</option><option>Pi Coding Agent</option><option>OpenCode</option><option>Cursor</option><option>Codex</option><option>OpenClaw</option><option>Hermes</option><option>GitHub Copilot CLI</option><option>Qodercli</option><option>Reasonix</option><option>Goose</option></select>
+<pre id="platformOut"></pre>
+<button onclick="runPipeline()">▶ /cli-anything（模擬 7 階段）</button>
+<button class="alt" onclick="refine()">/cli-anything:refine 補覆蓋</button>
+<button class="alt" onclick="genSkill()">產生 SKILL.md 預覽</button>
+<div id="pipeline"></div><pre id="skillOut">SKILL.md 尚未產生</pre>
+<button class="alt" onclick="copyText('skillOut')">複製 SKILL.md</button></section>
+
+<section class="card"><h2>Plugin 指令盤點</h2><table>
+<tr><th>指令</th><th>用途</th></tr>
+<tr><td><code>/cli-anything &lt;path-or-repo&gt;</code></td><td>建完整 CLI harness（舊版可用 /cli-anything:cli-anything）</td></tr>
+<tr><td><code>/cli-anything:refine &lt;path&gt; [focus]</code></td><td>差距分析後增量補指令/測試/文件，非破壞性，可多次跑</td></tr>
+<tr><td><code>/cli-anything:test &lt;path&gt;</code></td><td>跑 harness 測試</td></tr>
+<tr><td><code>/cli-anything:validate &lt;path&gt;</code></td><td>驗證 harness</td></tr>
+<tr><td><code>/cli-anything:list [--path][--depth][--json]</code></td><td>列出所有 CLI-Anything 工具</td></tr></table>
+<h3>輸出結構（子集）</h3><pre>agent-harness/cli_anything/&lt;software&gt;/   # Click CLI + REPL + JSON + undo/redo
+skills/cli-anything-&lt;software&gt;/SKILL.md  # canonical skill，npx skills 可發現
+setup.py                                # pip install -e . → cli-anything-&lt;software&gt; 上 PATH
+TEST.md                                 # 單元 + E2E 測試計畫與結果</pre>
+<p><small>設計原則：真實後端整合（LibreOffice 出 PDF、Blender 渲染、Audacity 用 sox）、smart session、零設定安裝、生產級測試（unit 合成資料＋E2E 真檔＋subprocess 驗證）、cli_anything.* namespace 免衝突。SKILL.md 在 Phase 6.5 由 skill_generator.py 從 Click 裝飾器/setup.py/README 抽取產生，含 YAML frontmatter、指令群組、範例、JSON/錯誤處理指引。方法論正本是 HARNESS.md。</small></p></section>
+
+<section class="card"><h2>能做什麼／領域範例（README 子集）</h2>
+<ul><li><b>讓 Agent 接手工作流</b>：把 codebase 丟給 /cli-anything，GIMP/Blender/Shotcut/LibreOffice/OBS 立刻有 CLI；沒原始碼就找開源替代品。</li>
+<li><b>統一散亂 API</b>：把文件/SDK 包成有狀態 CLI，指令群組取代一堆 raw API call，省 token。</li>
+<li><b>取代/強化 GUI Agent</b>：不用截圖點像素；還能用程式合成 agent 任務、評測器與 benchmark。</li>
+<li><b>真實 demo</b>：FreeCAD 月球車、Blender 軌道無人機、Draw.io HTTPS 圖、Slay the Spire II 自動遊玩、VideoCaptioner 字幕、ArcGIS Pro MCP bridge。</li>
+<li><b>限制</b>：可靠產生需要 frontier 等級模型；需要原始碼（只有 binary 品質下降）；首次產生後常需 refine。安全上：Agent 可能由不可信輸入組指令，執行前要監督。</li></ul></section>
+
+<section class="card"><h2>覆蓋對照（編號盤點）</h2><div id="coverage"></div></section>
+</div>
+<script>
+const CATALOG=[
+["gimp","GIMP","影像編輯","image editing","Pillow + GEGL/Script-Fu",107,["image open","image resize","filter apply","layer merge","export"]],
+["blender","Blender","3D 建模渲染","3d modeling","bpy Python scripting",208,["scene create","object add","material assign","render","export glb"]],
+["inkscape","Inkscape","向量圖形","vector","SVG/XML 直接操作",202,["document create","shape add","path edit","export png"]],
+["audacity","Audacity","音訊製作","audio","Python wave + sox",161,["track import","effect normalize","clip trim","export mp3"]],
+["libreoffice","LibreOffice","辦公套件","office document","ODF + headless LO",158,["document convert","sheet export","impress pdf","writer merge"]],
+["obs-studio","OBS Studio","直播錄影","streaming video","JSON scene + obs-websocket",153,["scene list","source add","stream start","record stop"]],
+["kdenlive","Kdenlive","影片剪輯","video editing","MLT XML + melt",155,["project create","clip add","timeline cut","render"]],
+["shotcut","Shotcut","影片剪輯","video editing","MLT XML + melt",154,["project open","filter add","export"]],
+["freecad","FreeCAD","CAD","cad 3d scientific","FreeCAD Python",0,["part create","sketch add","preview","export step"]],
+["drawio","Draw.io","圖表","diagram","drawio XML",0,["diagram create","node add","edge connect","export png"]],
+["calibre","Calibre","電子書管理","ebook library","calibredb + ebook-convert",58,["library search","metadata edit","convert epub","export"]],
+["zotero","Zotero","文獻管理","reference research","SQLite + Local API",0,["item search","collection list","export bibtex"]],
+["obsidian","Obsidian","知識管理","notes knowledge","Local REST API",0,["note create","note search","vault list"]],
+["n8n","n8n","工作流自動化","workflow automation","n8n REST API",55,["workflow list","workflow run","credential list"]],
+["godot","Godot","遊戲開發","game development","headless engine",0,["project export","scene run","script check"]],
+["qgis","QGIS","GIS 地圖","gis map scientific","QGIS Python",0,["layer add","map render","geoprocess run"]],
+["videocaptioner","VideoCaptioner","影片字幕","video subtitle","轉錄+翻譯+燒錄字幕",0,["transcribe","translate","burn captions"]],
+["ollama","Ollama","本機 LLM","llm ai local","Ollama API",0,["model list","model pull","chat run"]]];
+let installed={},history=[],future=[],session=0;
+function esc(s){return String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]))}
+function cur(){return CATALOG.find(x=>x[0]===document.getElementById("sw").value)||CATALOG[0]}
+function renderCatalog(){const q=(document.getElementById("q").value||"").toLowerCase();
+ const rows=CATALOG.filter(x=>x.join(" ").toLowerCase().includes(q));
+ document.getElementById("catalog").innerHTML=rows.map(x=>"<div class='card'><b>"+esc(x[1])+"</b> <span class='tag'>"+esc(x[2])+"</span><br><code>cli-anything-"+x[0]+"</code><br><small>後端："+esc(x[4])+(x[5]?"｜測試 ✅ "+x[5]:"")+"</small><br><button onclick=\"pick('"+x[0]+"')\">選它組裝</button><button class='alt' onclick=\"hub('install','"+x[0]+"')\">cli-hub install</button></div>").join("")||"<p>無符合軟體（本站為 registry 子集）</p>";
+ renderHub()}
+function pick(id){document.getElementById("sw").value=id;syncCmds()}
+function syncCmds(){const s=cur();document.getElementById("cmd").innerHTML=s[6].map(c=>"<option>"+esc(c)+"</option>").join("");
+ document.getElementById("args").value=s[0]==="gimp"?"input.png --output out.png":s[0]==="blender"?"scene.blend --output render.png":"input --output output";
+ document.getElementById("swNote").textContent="上游軟體提醒：cli-hub install "+s[0]+" 只裝 harness，"+s[1]+" 本體需另裝。後端："+s[4]+"。";
+ assemble()}
+function assemble(){const s=cur(),c=document.getElementById("cmd").value,a=document.getElementById("args").value.trim();
+ const j=document.getElementById("jsonFlag").checked?" --json":"";
+ document.getElementById("assembled").textContent=document.getElementById("replFlag").checked?
+  "cli-anything-"+s[0]+" repl\n> "+c+" "+a+j+"\n> undo\n> redo":
+  "cli-anything-"+s[0]+" "+c+" "+a+j}
+function runMock(){const s=cur(),c=document.getElementById("cmd").value;session++;
+ const out={mock:true,software:s[1],command:"cli-anything-"+s[0]+" "+c,session:session,status:"ok",
+  result:"（mock）已透過 "+s[4]+" 模擬完成 "+c+"，未操作真實 "+s[1],output_file:"output（模擬）",undo_available:true};
+ history.push(out);future=[];
+ document.getElementById("term").textContent="$ "+document.getElementById("assembled").textContent.split("\n")[0]+"\n"+
+  (document.getElementById("jsonFlag").checked?JSON.stringify(out,null,2):"✓ "+out.result+"\nstatus: ok (mock)")}
+function undoMock(){if(!history.length)return;future.push(history.pop());
+ document.getElementById("term").textContent="[mock session] undo ✓ 剩餘操作 "+history.length+" 步（smart session + undo/redo 示範）"}
+function redoMock(){if(!future.length)return;history.push(future.pop());
+ document.getElementById("term").textContent="[mock session] redo ✓ 操作 "+history.length+" 步"}
+function hub(action,name){if(action==="install")installed[name]=true;renderHub(name)}
+function renderHub(just){const names=Object.keys(installed);
+ document.getElementById("hubState").innerHTML="<pre>"+(just?"$ cli-hub install "+just+"\n[mock] 已安裝 cli-anything-"+just+"（未真的 pip install）\n":"")+
+ "$ cli-hub list\n已安裝（mock）："+(names.length?names.map(n=>"cli-anything-"+n).join(", "):"（尚無，點上方卡片 install）")+
+ "\n$ npx skills add HKUDS/CLI-Anything --skill cli-hub-meta-skill -g -y</pre>"}
+function platformCmd(){const p=document.getElementById("platform").value,t=document.getElementById("target").value||"./gimp";
+ const map={"Claude Code":"/plugin marketplace add HKUDS/CLI-Anything\n/plugin install cli-anything\n/cli-anything "+t,
+ "Pi Coding Agent":"git clone https://github.com/HKUDS/CLI-Anything.git\nbash .pi-extension/cli-anything/install.sh\n/cli-anything "+t,
+ "OpenCode":"cp CLI-Anything/opencode-commands/*.md ~/.config/opencode/commands/\ncp CLI-Anything/cli-anything-plugin/HARNESS.md ~/.config/opencode/commands/\n/cli-anything "+t,
+ "Cursor":"git clone https://github.com/HKUDS/CLI-Anything.git\nbash CLI-Anything/cursor-plugin/scripts/install.sh\n/cli-anything "+t,
+ "OpenClaw":"mkdir -p ~/.openclaw/skills/cli-anything\ncp CLI-Anything/openclaw-skill/SKILL.md ~/.openclaw/skills/cli-anything/SKILL.md\n@cli-anything build a CLI for "+t};
+ document.getElementById("platformOut").textContent=map[p]||"# "+p+"：依 README 對應章節安裝 plugin/skill 後\n/cli-anything "+t+"\n# 前置：Python 3.10+、目標軟體或原始碼、支援的 AI coding agent"}
+function runPipeline(){const t=document.getElementById("target").value||"./gimp";
+ const phases=["🔍 Analyze — 掃原始碼，GUI 動作對映 API","📐 Design — 指令群組、狀態模型、輸出格式","🔨 Implement — Click CLI＋REPL＋JSON＋undo/redo","📋 Plan Tests — TEST.md 單元+E2E 計畫","🧪 Write Tests — 完整測試套件","📝 Document — 更新 TEST.md 結果（Phase 6.5 產 SKILL.md）","📦 Publish — setup.py，pip install -e . 上 PATH"];
+ document.getElementById("pipeline").innerHTML="<p><code>/cli-anything "+esc(t)+"</code> <span class='mock'>(mock)</span></p>"+phases.map((p,i)=>"<div>"+(i+1)+". "+esc(p)+" ✓</div>").join("")+
+ "<pre>agent-harness/cli_anything/&lt;software&gt;/\nskills/cli-anything-&lt;software&gt;/SKILL.md\n$ pip install -e .  →  cli-anything-&lt;software&gt; --help</pre>"}
+function refine(){const t=document.getElementById("target").value||"./gimp";
+ document.getElementById("pipeline").innerHTML="<pre>[mock] /cli-anything:refine "+esc(t)+" \"image batch processing and filters\"\n差距分析：現覆蓋 72% → 補 batch/filter 指令群組 + 測試 + 文件（增量、非破壞）</pre>"}
+function genSkill(){const s=cur();
+ document.getElementById("skillOut").textContent="---\nname: cli-anything-"+s[0]+"\ndescription: Agent-native CLI for "+s[1]+" ("+s[2]+") via "+s[4]+"\n---\n\n# cli-anything-"+s[0]+"\n\n## Commands\n"+s[6].map(c=>"- `cli-anything-"+s[0]+" "+c+" --json`").join("\n")+"\n\n## Agent guidance\n- Prefer --json for structured output\n- Check exit code; errors are JSON with status field\n- REPL mode keeps session state with undo/redo\n\n(mock 預覽，未寫入任何檔案)"}
+function copyText(id){navigator.clipboard&&navigator.clipboard.writeText(document.getElementById(id).textContent)}
+const COV=[
+["C01","Why CLI 六大理由","已做","卡片呈現"],
+["C02","CLI-Hub list/search/info/install/update/uninstall/launch","mock","搜尋與安裝狀態可玩，未真 pip"],
+["C03","cli-hub-meta-skill npx 安裝","已做","指令呈現"],
+["C04","/cli-anything 7 階段 pipeline","mock","階段模擬＋輸出結構"],
+["C05","refine/test/validate/list 指令","子集","refine 模擬，其餘盤點表"],
+["C06","多平台安裝（Claude/Pi/OpenCode/Cursor/OpenClaw…）","子集","平台選擇器組裝指令"],
+["C07","選軟體組裝 CLI 指令（指令群組/參數/--json/REPL）","已做","核心操作，18 軟體子集目錄"],
+["C08","模擬執行輸出 JSON/human、session undo/redo","mock","終端模擬，未操作真軟體"],
+["C09","SKILL.md 自動產生（Phase 6.5）","已做","依所選軟體產生預覽可複製"],
+["C10","HARNESS.md 方法論與輸出結構","子集","摘要呈現"],
+["C11","真實後端整合（Blender 渲染/LO 出 PDF…）","blocked","無真實軟體，不執行原專案"],
+["C12","Smart session / ReplSkin","mock","undo/redo 計數示範"],
+["C13","零設定 pip install -e . 上 PATH","子集","指令呈現"],
+["C14","生產級測試 unit/E2E/subprocess","子集","目錄標測試數，未真跑"],
+["C15","真實 demo 與領域覆蓋","子集","摘要列舉"],
+["C16","限制：frontier 模型/需原始碼/安全監督","已做","文字呈現"],
+["C17","真實產生 harness、PyPI 發布、registry PR","blocked","不執行、不發布"],
+["C18","完整 registry（數十 harness＋public CLIs）","子集","本站 18 個代表軟體"]];
+document.getElementById("coverage").innerHTML="<table><tr><th>編號</th><th>原版功能</th><th>狀態</th><th>說明</th></tr>"+COV.map(c=>"<tr><td>"+c[0]+"</td><td>"+esc(c[1])+"</td><td class='"+(c[2]==="已做"?"ok":c[2]==="blocked"?"blocked":c[2]==="mock"?"mock":"subset")+"'>"+c[2]+"</td><td>"+esc(c[3])+"</td></tr>").join("")+"</table><p><small>合計 18 項：已做 5、mock 4、子集 7、blocked 2。</small></p>";
+document.getElementById("sw").innerHTML=CATALOG.map(x=>"<option value='"+x[0]+"'>"+esc(x[1])+"（"+esc(x[2])+"）</option>").join("");
+renderCatalog();syncCmds();platformCmd();runMock();
+</script></body></html>
